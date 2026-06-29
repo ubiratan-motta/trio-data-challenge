@@ -1,4 +1,4 @@
-﻿{
+{
     "__inputs":  [
                      {
                          "label":  "TimescaleDB",
@@ -7,7 +7,7 @@
                          "type":  "datasource"
                      }
                  ],
-    "description":  "Monitoramento de chunks, continuous aggregates, compressÃ£o, conexÃµes e queries lentas",
+    "description":  "Monitoramento de chunks, continuous aggregates, compressão, conexões e queries lentas",
     "editable":  true,
     "id":  2,
     "panels":  [
@@ -57,7 +57,7 @@
                                            "rawSql":  "SELECT COUNT(*) AS value FROM pg_stat_activity WHERE state = \u0027active\u0027"
                                        }
                                    ],
-                       "title":  "ConexÃµes Ativas",
+                       "title":  "Conexões Ativas",
                        "type":  "stat"
                    },
                    {
@@ -164,7 +164,7 @@
                        "targets":  [
                                        {
                                            "format":  "time_series",
-                                           "rawSql":  "SELECT date_trunc(\u0027hour\u0027, stats_reset) AS time, calls AS value FROM pg_stat_statements WHERE mean_exec_time \u003e 500 ORDER BY time"
+                                           "rawSql":  "SELECT now() AS time, query AS metric, round(mean_exec_time::numeric, 1) AS value FROM pg_stat_statements WHERE mean_exec_time \u003e 500 ORDER BY value DESC LIMIT 10"
                                        }
                                    ],
                        "title":  "Queries Lentas (\u003e 500ms) por hora",
@@ -185,10 +185,10 @@
                        "targets":  [
                                        {
                                            "format":  "table",
-                                           "rawSql":  "SELECT job_id, proc_name, schedule_interval, last_run_started_at, last_run_status, last_run_duration, next_start FROM timescaledb_information.jobs WHERE proc_name IN (\u0027policy_compression\u0027, \u0027policy_retention\u0027, \u0027policy_refresh_continuous_aggregate\u0027) ORDER BY next_start"
+                                           "rawSql":  "SELECT j.job_id, j.proc_name, j.schedule_interval, s.last_run_started_at, s.last_run_status, s.last_run_duration, j.next_start FROM timescaledb_information.jobs j LEFT JOIN timescaledb_information.job_stats s USING (job_id) WHERE j.proc_name IN (\u0027policy_compression\u0027, \u0027policy_retention\u0027, \u0027policy_refresh_continuous_aggregate\u0027) ORDER BY j.next_start"
                                        }
                                    ],
-                       "title":  "Jobs de CompressÃ£o e RetenÃ§Ã£o",
+                       "title":  "Jobs de Compressão e Retenção",
                        "type":  "table"
                    },
                    {
@@ -206,7 +206,7 @@
                        "targets":  [
                                        {
                                            "format":  "table",
-                                           "rawSql":  "SELECT view_name, materialization_hypertable_name, compression_enabled, finalized FROM timescaledb_information.continuous_aggregates"
+                                           "rawSql":  "SELECT view_name, materialization_hypertable_name, compression_enabled, materialized_only FROM timescaledb_information.continuous_aggregates"
                                        }
                                    ],
                        "title":  "Status dos Continuous Aggregates",
@@ -225,7 +225,7 @@
                  "to":  "now"
              },
     "timezone":  "America/Sao_Paulo",
-    "title":  "TimescaleDB â SaÃºde e Performance",
+    "title":  "TimescaleDB — Saúde e Performance",
     "uid":  "trio-timescaledb",
     "version":  4
 }

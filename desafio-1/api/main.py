@@ -100,10 +100,11 @@ def volume_realtime(
             count() AS total_transactions,
             sum(amount) AS total_amount,
             avg(amount) AS avg_amount,
-            countIf(status = 'completed') AS completed,
+            countIf(status = 'settled') AS settled,
             countIf(status = 'failed') AS failed,
             countIf(status = 'pending') AS pending,
-            round(countIf(status = 'completed') * 100.0 / count(), 2) AS success_rate_pct
+            countIf(status = 'reversed') AS reversed,
+            round(countIf(status = 'settled') * 100.0 / count(), 2) AS success_rate_pct
         FROM transactions
         FINAL
         WHERE created_at >= now() - INTERVAL {horas:UInt8} HOUR
@@ -144,7 +145,7 @@ def volume_range(
             count()                                          AS total_transactions,
             round(sum(amount), 2)                            AS total_amount,
             round(avg(amount), 2)                            AS avg_amount,
-            round(countIf(status = 'completed') * 100.0 / count(), 2) AS success_rate_pct
+            round(countIf(status = 'settled') * 100.0 / count(), 2) AS success_rate_pct
         FROM transactions
         FINAL
         WHERE created_at >= {start:Date}
@@ -184,9 +185,9 @@ def volume_por_instituicao(
             type,
             count() AS total_transactions,
             sum(amount) AS total_volume,
-            countIf(status = 'completed') AS completed,
+            countIf(status = 'settled') AS settled,
             countIf(status = 'failed') AS failed,
-            round(countIf(status = 'completed') * 100.0 / count(), 2) AS success_rate_pct,
+            round(countIf(status = 'settled') * 100.0 / count(), 2) AS success_rate_pct,
             max(created_at) AS last_transaction_at
         FROM transactions
         FINAL

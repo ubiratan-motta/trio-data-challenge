@@ -1,4 +1,4 @@
-﻿{
+{
     "__inputs":  [
                      {
                          "label":  "PostgreSQL Legado",
@@ -7,7 +7,7 @@
                          "type":  "datasource"
                      }
                  ],
-    "description":  "ConexÃµes, queries lentas, bloat estimado e mÃ©tricas que justificam migraÃ§Ã£o para Aurora",
+    "description":  "Conexões, queries lentas, bloat estimado e métricas que justificam migração para Aurora",
     "editable":  true,
     "id":  1,
     "panels":  [
@@ -57,7 +57,7 @@
                                            "rawSql":  "SELECT COUNT(*) AS value FROM pg_stat_activity WHERE state = \u0027active\u0027"
                                        }
                                    ],
-                       "title":  "ConexÃµes Ativas",
+                       "title":  "Conexões Ativas",
                        "type":  "stat"
                    },
                    {
@@ -130,7 +130,7 @@
                                            "rawSql":  "SELECT i.short_name AS metric, COUNT(a.id) AS value FROM institutions i LEFT JOIN accounts a ON a.institution_id = i.id AND a.status = \u0027active\u0027 WHERE i.status = \u0027active\u0027 GROUP BY i.short_name ORDER BY value DESC LIMIT 10"
                                        }
                                    ],
-                       "title":  "Contas Ativas por InstituiÃ§Ã£o (argumento para Aurora)",
+                       "title":  "Contas Ativas por Instituição (argumento para Aurora)",
                        "type":  "bargauge"
                    }
                ],
@@ -146,7 +146,7 @@
                  "to":  "now"
              },
     "timezone":  "America/Sao_Paulo",
-    "title":  "PostgreSQL Legado â Monitoramento e MigraÃ§Ã£o",
+    "title":  "PostgreSQL Legado — Monitoramento e Migração",
     "uid":  "trio-postgres-legado",
     "version":  4
 }

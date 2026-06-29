@@ -1,4 +1,4 @@
-﻿{
+{
     "__inputs":  [
                      {
                          "label":  "ClickHouse",
@@ -40,11 +40,11 @@
                                    },
                        "targets":  [
                                        {
-                                           "format":  "time_series",
-                                           "rawSql":  "SELECT toStartOfMinute(created_at) AS time, count() AS value, \u0027InserÃ§Ãµes/min\u0027 AS metric FROM trio_analytics.transactions WHERE created_at \u003e= now() - INTERVAL 3 HOUR GROUP BY time ORDER BY time"
+                                           "format": 2, "queryType": "timeseries",
+                                           "rawSql":  "SELECT toStartOfMinute(created_at) AS time, count() AS value, \u0027Inserções/min\u0027 AS metric FROM trio_analytics.transactions WHERE created_at \u003e= now() - INTERVAL 3 HOUR GROUP BY time ORDER BY time"
                                        }
                                    ],
-                       "title":  "TransaÃ§Ãµes Inseridas no ClickHouse (Ãºltimas 3h)",
+                       "title":  "Transações Inseridas no ClickHouse (últimas 3h)",
                        "type":  "timeseries"
                    },
                    {
@@ -84,11 +84,11 @@
                                    },
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT count() AS value FROM trio_analytics.transactions"
                                        }
                                    ],
-                       "title":  "Total de TransaÃ§Ãµes no ClickHouse",
+                       "title":  "Total de Transações no ClickHouse",
                        "type":  "stat"
                    },
                    {
@@ -137,11 +137,11 @@
                                    },
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT dateDiff(\u0027second\u0027, max(created_at), now()) AS value FROM trio_analytics.transactions"
                                        }
                                    ],
-                       "title":  "Ãltima InserÃ§Ã£o (segundos atrÃ¡s)",
+                       "title":  "Última Inserção (segundos atrás)",
                        "type":  "stat"
                    },
                    {
@@ -185,11 +185,11 @@
                                    },
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT count() AS value FROM trio_analytics.transactions WHERE _deleted = 1 AND _updated_at \u003e= now() - INTERVAL 3 HOUR"
                                        }
                                    ],
-                       "title":  "Erros de InserÃ§Ã£o (Ãºltimas 3h)",
+                       "title":  "Erros de Inserção (últimas 3h)",
                        "type":  "stat"
                    },
                    {
@@ -206,11 +206,11 @@
                        "id":  5,
                        "targets":  [
                                        {
-                                           "format":  "time_series",
+                                           "format": 2, "queryType": "timeseries",
                                            "rawSql":  "SELECT toStartOfFiveMinutes(created_at) AS time, type AS metric, count() AS value FROM trio_analytics.transactions WHERE created_at \u003e= now() - INTERVAL 3 HOUR GROUP BY time, metric ORDER BY time"
                                        }
                                    ],
-                       "title":  "Volume por Tipo de TransaÃ§Ã£o (Ãºltimas 3h)",
+                       "title":  "Volume por Tipo de Transação (últimas 3h)",
                        "type":  "timeseries"
                    },
                    {
@@ -259,7 +259,7 @@
                                    },
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT type AS metric, round(countIf(status=\u0027settled\u0027) / count() * 100, 1) AS value FROM trio_analytics.transactions WHERE created_at \u003e= now() - INTERVAL 1 HOUR GROUP BY metric ORDER BY value DESC"
                                        }
                                    ],
@@ -282,7 +282,7 @@
 
                    },
     "timezone":  "America/Sao_Paulo",
-    "title":  "Pipeline â SincronizaÃ§Ã£o Kafka â ClickHouse",
+    "title":  "Pipeline — Sincronização Kafka → ClickHouse",
     "uid":  "trio-pipeline",
     "version":  4
 }

@@ -5,7 +5,7 @@
 --    1. Continuous Aggregate: volume horário por tipo de transação
 --    2. Continuous Aggregate: latência de liquidação P95/P99 por instituição/dia
 --    3. Compressão: chunks com mais de 7 dias
---    4. Retenção raw:  90 dias
+--    4. Retenção raw:  2 anos (cobre o dataset sintético; produção usaria 90 dias)
 --    5. Retenção CAGG: 2 anos
 -- =============================================================================
 
@@ -117,12 +117,16 @@ SELECT add_compression_policy(
 );
 
 -- ---------------------------------------------------------------------------
---  RETENÇÃO: dados raw mantidos por 90 dias
---  Após 90 dias, os chunks são dropados (dados agregados nos CAGGs sobrevivem)
+--  RETENÇÃO: dados raw mantidos por 2 anos
+--  Em produção o ideal seria 90 dias (raw) + agregados de longo prazo nos CAGGs.
+--  Aqui mantemos 2 anos para que o dataset sintético completo (jul/2025 a
+--  jun/2026) sobreviva à avaliação — uma retenção de 90 dias dropparia os
+--  chunks com mais de 90 dias assim que o job de background rodasse.
+--  Para reproduzir o comportamento de produção, basta voltar para '90 days'.
 -- ---------------------------------------------------------------------------
 SELECT add_retention_policy(
     'transactions',
-    drop_after => INTERVAL '90 days'
+    drop_after => INTERVAL '2 years'
 );
 
 -- ---------------------------------------------------------------------------

@@ -489,13 +489,13 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--start",
-        default=os.getenv("SEED_START_DATE", "2024-01-01"),
-        help="Data início no formato YYYY-MM-DD (default: 2024-01-01)",
+        default=os.getenv("SEED_START_DATE", "2025-07-01"),
+        help="Data início no formato YYYY-MM-DD (default: 2025-07-01)",
     )
     parser.add_argument(
         "--end",
-        default=os.getenv("SEED_END_DATE", "2024-12-31"),
-        help="Data fim no formato YYYY-MM-DD (default: 2024-12-31)",
+        default=os.getenv("SEED_END_DATE", "2026-06-30"),
+        help="Data fim no formato YYYY-MM-DD (default: 2026-06-30)",
     )
     parser.add_argument(
         "--accounts",

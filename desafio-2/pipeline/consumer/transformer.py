@@ -22,6 +22,7 @@ Estrutura do evento Debezium (após ExtractNewRecordState):
 
 from datetime import datetime, timezone
 from typing import Any
+import re
 
 
 # Mapeamento: tópico Kafka → tabela ClickHouse de destino
@@ -126,7 +127,13 @@ def _normalize_timestamp(value: Any) -> str | None:
         dt = datetime.fromtimestamp(value / 1_000_000, tz=timezone.utc)
         return dt.strftime("%Y-%m-%d %H:%M:%S.%f")
     if isinstance(value, str):
-        # Já em formato ISO — normaliza para formato ClickHouse
-        value = value.replace("T", " ").replace("Z", "").rstrip("+00:00")
-        return value[:26]  # trunca para microssegundos máximo
+        # Já em formato ISO — normaliza para o formato do ClickHouse
+        value = value.replace("T", " ")
+        # Remove o sufixo de timezone preservando o restante do timestamp.
+        # (rstrip removeria qualquer '0'/':'/'+' final, corrompendo ex.: '...:00')
+        if value.endswith("Z"):
+            value = value[:-1]
+        else:
+            value = re.sub(r"[+-]\d{2}:\d{2}$", "", value)
+        return value.strip()[:26]  # trunca para microssegundos máximo
     return str(value)

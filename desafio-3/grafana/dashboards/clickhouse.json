@@ -1,4 +1,4 @@
-﻿{
+{
     "__inputs":  [
                      {
                          "label":  "ClickHouse",
@@ -7,7 +7,7 @@
                          "type":  "datasource"
                      }
                  ],
-    "description":  "Queries em execuÃ§Ã£o, merges, inserÃ§Ãµes/s, tamanho de partiÃ§Ãµes e latÃªncia",
+    "description":  "Queries em execução, merges, inserções/s, tamanho de partições e latência",
     "editable":  true,
     "id":  3,
     "panels":  [
@@ -53,11 +53,11 @@
                                    },
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT count() AS value FROM system.processes WHERE query NOT LIKE \u0027%system.processes%\u0027"
                                        }
                                    ],
-                       "title":  "Queries em ExecuÃ§Ã£o",
+                       "title":  "Queries em Execução",
                        "type":  "stat"
                    },
                    {
@@ -74,7 +74,7 @@
                        "id":  2,
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT count() AS value FROM system.merges"
                                        }
                                    ],
@@ -100,11 +100,11 @@
                        "id":  3,
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT value FROM system.metrics WHERE metric = \u0027MemoryTracking\u0027"
                                        }
                                    ],
-                       "title":  "MemÃ³ria Usada",
+                       "title":  "Memória Usada",
                        "type":  "stat"
                    },
                    {
@@ -130,7 +130,7 @@
                                    },
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT name AS metric, sum(bytes_on_disk) AS value FROM system.parts WHERE database = \u0027trio_analytics\u0027 AND active = 1 GROUP BY name ORDER BY value DESC"
                                        }
                                    ],
@@ -151,11 +151,11 @@
                        "id":  5,
                        "targets":  [
                                        {
-                                           "format":  "time_series",
-                                           "rawSql":  "SELECT toStartOfMinute(event_time) AS time, sum(written_rows) / 60 AS value FROM system.part_log WHERE event_type = \u0027NewPart\u0027 AND table = \u0027transactions\u0027 AND event_time \u003e= now() - INTERVAL 1 HOUR GROUP BY time ORDER BY time"
+                                           "format": 2, "queryType": "timeseries",
+                                           "rawSql":  "SELECT toStartOfMinute(event_time) AS time, sum(rows) / 60 AS value FROM system.part_log WHERE event_type = \u0027NewPart\u0027 AND table = \u0027transactions\u0027 AND event_time \u003e= now() - INTERVAL 1 HOUR GROUP BY time ORDER BY time"
                                        }
                                    ],
-                       "title":  "InserÃ§Ãµes por Segundo (transactions)",
+                       "title":  "Inserções por Segundo (transactions)",
                        "type":  "timeseries"
                    },
                    {
@@ -172,11 +172,11 @@
                        "id":  6,
                        "targets":  [
                                        {
-                                           "format":  "table",
+                                           "format": 1, "queryType": "table",
                                            "rawSql":  "SELECT tables[1] AS table, round(quantile(0.50)(query_duration_ms), 0) AS p50_ms, round(quantile(0.95)(query_duration_ms), 0) AS p95_ms, count() AS queries FROM system.query_log WHERE type = \u0027QueryFinish\u0027 AND event_time \u003e= now() - INTERVAL 1 HOUR AND length(tables) \u003e 0 GROUP BY table ORDER BY p95_ms DESC LIMIT 20"
                                        }
                                    ],
-                       "title":  "LatÃªncia de Queries (p50/p95) por Tabela",
+                       "title":  "Latência de Queries (p50/p95) por Tabela",
                        "type":  "table"
                    }
                ],
@@ -191,7 +191,7 @@
                  "to":  "now"
              },
     "timezone":  "America/Sao_Paulo",
-    "title":  "ClickHouse â Performance e Storage",
+    "title":  "ClickHouse — Performance e Storage",
     "uid":  "trio-clickhouse",
     "version":  4
 }
