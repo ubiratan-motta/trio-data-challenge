@@ -14,7 +14,7 @@
                    {
                        "datasource":  {
                                           "type":  "postgres",
-                                          "uid":  "${DS_POSTGRES_LEGADO}"
+                                          "uid":  "P3C6C5D0DB7A1B586"
                                       },
                        "fieldConfig":  {
                                            "defaults":  {
@@ -63,7 +63,7 @@
                    {
                        "datasource":  {
                                           "type":  "postgres",
-                                          "uid":  "${DS_POSTGRES_LEGADO}"
+                                          "uid":  "P3C6C5D0DB7A1B586"
                                       },
                        "fieldConfig":  {
                                            "defaults":  {
@@ -91,7 +91,7 @@
                    {
                        "datasource":  {
                                           "type":  "postgres",
-                                          "uid":  "${DS_POSTGRES_LEGADO}"
+                                          "uid":  "P3C6C5D0DB7A1B586"
                                       },
                        "gridPos":  {
                                        "h":  8,
@@ -112,7 +112,7 @@
                    {
                        "datasource":  {
                                           "type":  "postgres",
-                                          "uid":  "${DS_POSTGRES_LEGADO}"
+                                          "uid":  "P3C6C5D0DB7A1B586"
                                       },
                        "gridPos":  {
                                        "h":  8,

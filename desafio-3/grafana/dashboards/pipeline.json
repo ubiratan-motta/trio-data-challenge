@@ -24,7 +24,7 @@
                    {
                        "datasource":  {
                                           "type":  "grafana-clickhouse-datasource",
-                                          "uid":  "${DS_CLICKHOUSE}"
+                                          "uid":  "PDEE91DDB90597936"
                                       },
                        "gridPos":  {
                                        "h":  8,
@@ -50,7 +50,7 @@
                    {
                        "datasource":  {
                                           "type":  "grafana-clickhouse-datasource",
-                                          "uid":  "${DS_CLICKHOUSE}"
+                                          "uid":  "PDEE91DDB90597936"
                                       },
                        "fieldConfig":  {
                                            "defaults":  {
@@ -94,7 +94,7 @@
                    {
                        "datasource":  {
                                           "type":  "grafana-clickhouse-datasource",
-                                          "uid":  "${DS_CLICKHOUSE}"
+                                          "uid":  "PDEE91DDB90597936"
                                       },
                        "fieldConfig":  {
                                            "defaults":  {
@@ -147,7 +147,7 @@
                    {
                        "datasource":  {
                                           "type":  "grafana-clickhouse-datasource",
-                                          "uid":  "${DS_CLICKHOUSE}"
+                                          "uid":  "PDEE91DDB90597936"
                                       },
                        "fieldConfig":  {
                                            "defaults":  {
@@ -195,7 +195,7 @@
                    {
                        "datasource":  {
                                           "type":  "grafana-clickhouse-datasource",
-                                          "uid":  "${DS_CLICKHOUSE}"
+                                          "uid":  "PDEE91DDB90597936"
                                       },
                        "gridPos":  {
                                        "h":  8,
@@ -216,7 +216,7 @@
                    {
                        "datasource":  {
                                           "type":  "grafana-clickhouse-datasource",
-                                          "uid":  "${DS_CLICKHOUSE}"
+                                          "uid":  "PDEE91DDB90597936"
                                       },
                        "fieldConfig":  {
                                            "defaults":  {
