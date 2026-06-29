@@ -1,97 +1,231 @@
-{
-  "__inputs": [{ "name": "DS_TIMESCALEDB", "label": "TimescaleDB", "type": "datasource", "pluginId": "postgres" }],
-  "title": "TimescaleDB — Saúde e Performance",
-  "uid": "trio-timescaledb",
-  "description": "Monitoramento de chunks, continuous aggregates, compressão, conexões e queries lentas",
-  "tags": ["trio", "timescaledb", "postgres"],
-  "editable": true,
-  "refresh": "1m",
-  "schemaVersion": 39,
-  "time": { "from": "now-1h", "to": "now" },
-  "timezone": "America/Sao_Paulo",
-  "panels": [
-    {
-      "id": 1,
-      "title": "Conexões Ativas",
-      "type": "stat",
-      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "postgres", "uid": "${DS_TIMESCALEDB}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
-      "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 150 }, { "color": "red", "value": 190 }] } } },
-      "targets": [{
-        "rawSql": "SELECT COUNT(*) AS value FROM pg_stat_activity WHERE state = 'active'",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 2,
-      "title": "Total de Chunks (transactions)",
-      "type": "stat",
-      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "postgres", "uid": "${DS_TIMESCALEDB}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{
-        "rawSql": "SELECT COUNT(*) AS value FROM timescaledb_information.chunks WHERE hypertable_name = 'transactions'",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 3,
-      "title": "Chunks Comprimidos",
-      "type": "stat",
-      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "postgres", "uid": "${DS_TIMESCALEDB}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{
-        "rawSql": "SELECT COUNT(*) AS value FROM timescaledb_information.chunks WHERE hypertable_name = 'transactions' AND is_compressed = true",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 4,
-      "title": "Tamanho Total Hypertable transactions",
-      "type": "stat",
-      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "postgres", "uid": "${DS_TIMESCALEDB}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "fieldConfig": { "defaults": { "unit": "bytes" } },
-      "targets": [{
-        "rawSql": "SELECT total_bytes AS value FROM hypertable_detailed_size('transactions')",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 5,
-      "title": "Queries Lentas (> 500ms) por hora",
-      "type": "timeseries",
-      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
-      "datasource": { "type": "postgres", "uid": "${DS_TIMESCALEDB}" },
-      "targets": [{
-        "rawSql": "SELECT date_trunc('hour', stats_reset) AS time, calls AS value FROM pg_stat_statements WHERE mean_exec_time > 500 ORDER BY time",
-        "format": "time_series"
-      }]
-    },
-    {
-      "id": 6,
-      "title": "Jobs de Compressão e Retenção",
-      "type": "table",
-      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
-      "datasource": { "type": "postgres", "uid": "${DS_TIMESCALEDB}" },
-      "targets": [{
-        "rawSql": "SELECT job_id, proc_name, schedule_interval, last_run_started_at, last_run_status, last_run_duration, next_start FROM timescaledb_information.jobs WHERE proc_name IN ('policy_compression', 'policy_retention', 'policy_refresh_continuous_aggregate') ORDER BY next_start",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 7,
-      "title": "Status dos Continuous Aggregates",
-      "type": "table",
-      "gridPos": { "x": 0, "y": 12, "w": 24, "h": 6 },
-      "datasource": { "type": "postgres", "uid": "${DS_TIMESCALEDB}" },
-      "targets": [{
-        "rawSql": "SELECT view_name, materialization_hypertable_name, compression_enabled, finalized FROM timescaledb_information.continuous_aggregates",
-        "format": "table"
-      }]
-    }
-  ]
+﻿{
+    "__inputs":  [
+                     {
+                         "label":  "TimescaleDB",
+                         "name":  "DS_TIMESCALEDB",
+                         "pluginId":  "postgres",
+                         "type":  "datasource"
+                     }
+                 ],
+    "description":  "Monitoramento de chunks, continuous aggregates, compressÃ£o, conexÃµes e queries lentas",
+    "editable":  true,
+    "id":  2,
+    "panels":  [
+                   {
+                       "datasource":  {
+                                          "type":  "postgres",
+                                          "uid":  "${DS_TIMESCALEDB}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "thresholds":  {
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "yellow",
+                                                                                                 "value":  150
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  190
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  0,
+                                       "y":  0
+                                   },
+                       "id":  1,
+                       "options":  {
+                                       "colorMode":  "background",
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT COUNT(*) AS value FROM pg_stat_activity WHERE state = \u0027active\u0027"
+                                       }
+                                   ],
+                       "title":  "ConexÃµes Ativas",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "postgres",
+                                          "uid":  "${DS_TIMESCALEDB}"
+                                      },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  4,
+                                       "y":  0
+                                   },
+                       "id":  2,
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT COUNT(*) AS value FROM timescaledb_information.chunks WHERE hypertable_name = \u0027transactions\u0027"
+                                       }
+                                   ],
+                       "title":  "Total de Chunks (transactions)",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "postgres",
+                                          "uid":  "${DS_TIMESCALEDB}"
+                                      },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  8,
+                                       "y":  0
+                                   },
+                       "id":  3,
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT COUNT(*) AS value FROM timescaledb_information.chunks WHERE hypertable_name = \u0027transactions\u0027 AND is_compressed = true"
+                                       }
+                                   ],
+                       "title":  "Chunks Comprimidos",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "postgres",
+                                          "uid":  "${DS_TIMESCALEDB}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "bytes"
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  12,
+                                       "y":  0
+                                   },
+                       "id":  4,
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT total_bytes AS value FROM hypertable_detailed_size(\u0027transactions\u0027)"
+                                       }
+                                   ],
+                       "title":  "Tamanho Total Hypertable transactions",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "postgres",
+                                          "uid":  "${DS_TIMESCALEDB}"
+                                      },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  4
+                                   },
+                       "id":  5,
+                       "targets":  [
+                                       {
+                                           "format":  "time_series",
+                                           "rawSql":  "SELECT date_trunc(\u0027hour\u0027, stats_reset) AS time, calls AS value FROM pg_stat_statements WHERE mean_exec_time \u003e 500 ORDER BY time"
+                                       }
+                                   ],
+                       "title":  "Queries Lentas (\u003e 500ms) por hora",
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "postgres",
+                                          "uid":  "${DS_TIMESCALEDB}"
+                                      },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  4
+                                   },
+                       "id":  6,
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT job_id, proc_name, schedule_interval, last_run_started_at, last_run_status, last_run_duration, next_start FROM timescaledb_information.jobs WHERE proc_name IN (\u0027policy_compression\u0027, \u0027policy_retention\u0027, \u0027policy_refresh_continuous_aggregate\u0027) ORDER BY next_start"
+                                       }
+                                   ],
+                       "title":  "Jobs de CompressÃ£o e RetenÃ§Ã£o",
+                       "type":  "table"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "postgres",
+                                          "uid":  "${DS_TIMESCALEDB}"
+                                      },
+                       "gridPos":  {
+                                       "h":  6,
+                                       "w":  24,
+                                       "x":  0,
+                                       "y":  12
+                                   },
+                       "id":  7,
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT view_name, materialization_hypertable_name, compression_enabled, finalized FROM timescaledb_information.continuous_aggregates"
+                                       }
+                                   ],
+                       "title":  "Status dos Continuous Aggregates",
+                       "type":  "table"
+                   }
+               ],
+    "refresh":  "1m",
+    "schemaVersion":  39,
+    "tags":  [
+                 "trio",
+                 "timescaledb",
+                 "postgres"
+             ],
+    "time":  {
+                 "from":  "now-3y",
+                 "to":  "now"
+             },
+    "timezone":  "America/Sao_Paulo",
+    "title":  "TimescaleDB â SaÃºde e Performance",
+    "uid":  "trio-timescaledb",
+    "version":  4
 }

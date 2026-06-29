@@ -1,93 +1,288 @@
-{
-  "__inputs": [{ "name": "DS_CLICKHOUSE", "label": "ClickHouse", "type": "datasource", "pluginId": "grafana-clickhouse-datasource" }],
-  "__requires": [{ "type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.4.0" }],
-  "title": "Pipeline — Sincronização Kafka → ClickHouse",
-  "uid": "trio-pipeline",
-  "description": "Monitoramento do pipeline de dados: lag Kafka, throughput, erros e status dos conectores Debezium",
-  "tags": ["trio", "pipeline", "kafka"],
-  "editable": true,
-  "fiscalYearStartMonth": 0,
-  "graphTooltip": 1,
-  "refresh": "30s",
-  "schemaVersion": 39,
-  "time": { "from": "now-3h", "to": "now" },
-  "timepicker": {},
-  "timezone": "America/Sao_Paulo",
-  "panels": [
-    {
-      "id": 1,
-      "title": "Transações Inseridas no ClickHouse (últimas 3h)",
-      "type": "timeseries",
-      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "options": { "tooltip": { "mode": "multi" } },
-      "targets": [{
-        "rawSql": "SELECT toStartOfMinute(created_at) AS time, count() AS value, 'Inserções/min' AS metric FROM trio_analytics.transactions WHERE created_at >= now() - INTERVAL 3 HOUR GROUP BY time ORDER BY time",
-        "format": "time_series"
-      }]
-    },
-    {
-      "id": 2,
-      "title": "Total de Transações no ClickHouse",
-      "type": "stat",
-      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
-      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
-      "targets": [{
-        "rawSql": "SELECT count() AS value FROM trio_analytics.transactions",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 3,
-      "title": "Última Inserção (segundos atrás)",
-      "type": "stat",
-      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
-      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "s", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 300 }, { "color": "red", "value": 600 }] } } },
-      "targets": [{
-        "rawSql": "SELECT dateDiff('second', max(created_at), now()) AS value FROM trio_analytics.transactions",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 4,
-      "title": "Erros de Inserção (últimas 3h)",
-      "type": "stat",
-      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
-      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } } },
-      "targets": [{
-        "rawSql": "SELECT count() AS value FROM trio_analytics.transactions WHERE _deleted = 1 AND _updated_at >= now() - INTERVAL 3 HOUR",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 5,
-      "title": "Volume por Tipo de Transação (últimas 3h)",
-      "type": "timeseries",
-      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "targets": [{
-        "rawSql": "SELECT toStartOfFiveMinutes(created_at) AS time, type AS metric, count() AS value FROM trio_analytics.transactions WHERE created_at >= now() - INTERVAL 3 HOUR GROUP BY time, metric ORDER BY time",
-        "format": "time_series"
-      }]
-    },
-    {
-      "id": 6,
-      "title": "Taxa de Sucesso por Tipo (%)",
-      "type": "bargauge",
-      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "orientation": "horizontal", "displayMode": "gradient" },
-      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 90 }, { "color": "green", "value": 98 }] } } },
-      "targets": [{
-        "rawSql": "SELECT type AS metric, round(countIf(status='settled') / count() * 100, 1) AS value FROM trio_analytics.transactions WHERE created_at >= now() - INTERVAL 1 HOUR GROUP BY metric ORDER BY value DESC",
-        "format": "table"
-      }]
-    }
-  ]
+﻿{
+    "__inputs":  [
+                     {
+                         "label":  "ClickHouse",
+                         "name":  "DS_CLICKHOUSE",
+                         "pluginId":  "grafana-clickhouse-datasource",
+                         "type":  "datasource"
+                     }
+                 ],
+    "__requires":  [
+                       {
+                           "id":  "grafana",
+                           "name":  "Grafana",
+                           "type":  "grafana",
+                           "version":  "10.4.0"
+                       }
+                   ],
+    "description":  "Monitoramento do pipeline de dados: lag Kafka, throughput, erros e status dos conectores Debezium",
+    "editable":  true,
+    "fiscalYearStartMonth":  0,
+    "graphTooltip":  1,
+    "id":  4,
+    "panels":  [
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  0
+                                   },
+                       "id":  1,
+                       "options":  {
+                                       "tooltip":  {
+                                                       "mode":  "multi"
+                                                   }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "time_series",
+                                           "rawSql":  "SELECT toStartOfMinute(created_at) AS time, count() AS value, \u0027InserÃ§Ãµes/min\u0027 AS metric FROM trio_analytics.transactions WHERE created_at \u003e= now() - INTERVAL 3 HOUR GROUP BY time ORDER BY time"
+                                       }
+                                   ],
+                       "title":  "TransaÃ§Ãµes Inseridas no ClickHouse (Ãºltimas 3h)",
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "thresholds"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  12,
+                                       "y":  0
+                                   },
+                       "id":  2,
+                       "options":  {
+                                       "colorMode":  "background",
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT count() AS value FROM trio_analytics.transactions"
+                                       }
+                                   ],
+                       "title":  "Total de TransaÃ§Ãµes no ClickHouse",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "thresholds"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "yellow",
+                                                                                                 "value":  300
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  600
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "unit":  "s"
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  16,
+                                       "y":  0
+                                   },
+                       "id":  3,
+                       "options":  {
+                                       "colorMode":  "background",
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT dateDiff(\u0027second\u0027, max(created_at), now()) AS value FROM trio_analytics.transactions"
+                                       }
+                                   ],
+                       "title":  "Ãltima InserÃ§Ã£o (segundos atrÃ¡s)",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "mode":  "thresholds"
+                                                                      },
+                                                            "thresholds":  {
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  20,
+                                       "y":  0
+                                   },
+                       "id":  4,
+                       "options":  {
+                                       "colorMode":  "background",
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT count() AS value FROM trio_analytics.transactions WHERE _deleted = 1 AND _updated_at \u003e= now() - INTERVAL 3 HOUR"
+                                       }
+                                   ],
+                       "title":  "Erros de InserÃ§Ã£o (Ãºltimas 3h)",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  8
+                                   },
+                       "id":  5,
+                       "targets":  [
+                                       {
+                                           "format":  "time_series",
+                                           "rawSql":  "SELECT toStartOfFiveMinutes(created_at) AS time, type AS metric, count() AS value FROM trio_analytics.transactions WHERE created_at \u003e= now() - INTERVAL 3 HOUR GROUP BY time, metric ORDER BY time"
+                                       }
+                                   ],
+                       "title":  "Volume por Tipo de TransaÃ§Ã£o (Ãºltimas 3h)",
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "max":  100,
+                                                            "min":  0,
+                                                            "thresholds":  {
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "yellow",
+                                                                                                 "value":  90
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  98
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "unit":  "percent"
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  8
+                                   },
+                       "id":  6,
+                       "options":  {
+                                       "displayMode":  "gradient",
+                                       "orientation":  "horizontal",
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT type AS metric, round(countIf(status=\u0027settled\u0027) / count() * 100, 1) AS value FROM trio_analytics.transactions WHERE created_at \u003e= now() - INTERVAL 1 HOUR GROUP BY metric ORDER BY value DESC"
+                                       }
+                                   ],
+                       "title":  "Taxa de Sucesso por Tipo (%)",
+                       "type":  "bargauge"
+                   }
+               ],
+    "refresh":  "30s",
+    "schemaVersion":  39,
+    "tags":  [
+                 "trio",
+                 "pipeline",
+                 "kafka"
+             ],
+    "time":  {
+                 "from":  "now-3y",
+                 "to":  "now"
+             },
+    "timepicker":  {
+
+                   },
+    "timezone":  "America/Sao_Paulo",
+    "title":  "Pipeline â SincronizaÃ§Ã£o Kafka â ClickHouse",
+    "uid":  "trio-pipeline",
+    "version":  4
 }

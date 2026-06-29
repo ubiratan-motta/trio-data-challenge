@@ -1,85 +1,197 @@
-{
-  "__inputs": [{ "name": "DS_CLICKHOUSE", "label": "ClickHouse", "type": "datasource", "pluginId": "grafana-clickhouse-datasource" }],
-  "title": "ClickHouse — Performance e Storage",
-  "uid": "trio-clickhouse",
-  "description": "Queries em execução, merges, inserções/s, tamanho de partições e latência",
-  "tags": ["trio", "clickhouse"],
-  "editable": true,
-  "refresh": "30s",
-  "schemaVersion": 39,
-  "time": { "from": "now-1h", "to": "now" },
-  "timezone": "America/Sao_Paulo",
-  "panels": [
-    {
-      "id": 1,
-      "title": "Queries em Execução",
-      "type": "stat",
-      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
-      "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 50 }] } } },
-      "targets": [{
-        "rawSql": "SELECT count() AS value FROM system.processes WHERE query NOT LIKE '%system.processes%'",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 2,
-      "title": "Merges em Andamento",
-      "type": "stat",
-      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "targets": [{
-        "rawSql": "SELECT count() AS value FROM system.merges",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 3,
-      "title": "Memória Usada",
-      "type": "stat",
-      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "fieldConfig": { "defaults": { "unit": "bytes" } },
-      "targets": [{
-        "rawSql": "SELECT value FROM system.metrics WHERE metric = 'MemoryTracking'",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 4,
-      "title": "Tamanho por Tabela (trio_analytics)",
-      "type": "bargauge",
-      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "options": { "orientation": "horizontal", "displayMode": "gradient" },
-      "fieldConfig": { "defaults": { "unit": "bytes" } },
-      "targets": [{
-        "rawSql": "SELECT name AS metric, sum(bytes_on_disk) AS value FROM system.parts WHERE database = 'trio_analytics' AND active = 1 GROUP BY name ORDER BY value DESC",
-        "format": "table"
-      }]
-    },
-    {
-      "id": 5,
-      "title": "Inserções por Segundo (transactions)",
-      "type": "timeseries",
-      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "targets": [{
-        "rawSql": "SELECT toStartOfMinute(event_time) AS time, sum(written_rows) / 60 AS value FROM system.part_log WHERE event_type = 'NewPart' AND table = 'transactions' AND event_time >= now() - INTERVAL 1 HOUR GROUP BY time ORDER BY time",
-        "format": "time_series"
-      }]
-    },
-    {
-      "id": 6,
-      "title": "Latência de Queries (p50/p95) por Tabela",
-      "type": "table",
-      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
-      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
-      "targets": [{
-        "rawSql": "SELECT tables[1] AS table, round(quantile(0.50)(query_duration_ms), 0) AS p50_ms, round(quantile(0.95)(query_duration_ms), 0) AS p95_ms, count() AS queries FROM system.query_log WHERE type = 'QueryFinish' AND event_time >= now() - INTERVAL 1 HOUR AND length(tables) > 0 GROUP BY table ORDER BY p95_ms DESC LIMIT 20",
-        "format": "table"
-      }]
-    }
-  ]
+﻿{
+    "__inputs":  [
+                     {
+                         "label":  "ClickHouse",
+                         "name":  "DS_CLICKHOUSE",
+                         "pluginId":  "grafana-clickhouse-datasource",
+                         "type":  "datasource"
+                     }
+                 ],
+    "description":  "Queries em execuÃ§Ã£o, merges, inserÃ§Ãµes/s, tamanho de partiÃ§Ãµes e latÃªncia",
+    "editable":  true,
+    "id":  3,
+    "panels":  [
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "thresholds":  {
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "yellow",
+                                                                                                 "value":  10
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  50
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  0,
+                                       "y":  0
+                                   },
+                       "id":  1,
+                       "options":  {
+                                       "colorMode":  "background",
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ]
+                                                         }
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT count() AS value FROM system.processes WHERE query NOT LIKE \u0027%system.processes%\u0027"
+                                       }
+                                   ],
+                       "title":  "Queries em ExecuÃ§Ã£o",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  4,
+                                       "y":  0
+                                   },
+                       "id":  2,
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT count() AS value FROM system.merges"
+                                       }
+                                   ],
+                       "title":  "Merges em Andamento",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "bytes"
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  4,
+                                       "w":  4,
+                                       "x":  8,
+                                       "y":  0
+                                   },
+                       "id":  3,
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT value FROM system.metrics WHERE metric = \u0027MemoryTracking\u0027"
+                                       }
+                                   ],
+                       "title":  "MemÃ³ria Usada",
+                       "type":  "stat"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "bytes"
+                                                        }
+                                       },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  0
+                                   },
+                       "id":  4,
+                       "options":  {
+                                       "displayMode":  "gradient",
+                                       "orientation":  "horizontal"
+                                   },
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT name AS metric, sum(bytes_on_disk) AS value FROM system.parts WHERE database = \u0027trio_analytics\u0027 AND active = 1 GROUP BY name ORDER BY value DESC"
+                                       }
+                                   ],
+                       "title":  "Tamanho por Tabela (trio_analytics)",
+                       "type":  "bargauge"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  8
+                                   },
+                       "id":  5,
+                       "targets":  [
+                                       {
+                                           "format":  "time_series",
+                                           "rawSql":  "SELECT toStartOfMinute(event_time) AS time, sum(written_rows) / 60 AS value FROM system.part_log WHERE event_type = \u0027NewPart\u0027 AND table = \u0027transactions\u0027 AND event_time \u003e= now() - INTERVAL 1 HOUR GROUP BY time ORDER BY time"
+                                       }
+                                   ],
+                       "title":  "InserÃ§Ãµes por Segundo (transactions)",
+                       "type":  "timeseries"
+                   },
+                   {
+                       "datasource":  {
+                                          "type":  "grafana-clickhouse-datasource",
+                                          "uid":  "${DS_CLICKHOUSE}"
+                                      },
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  8
+                                   },
+                       "id":  6,
+                       "targets":  [
+                                       {
+                                           "format":  "table",
+                                           "rawSql":  "SELECT tables[1] AS table, round(quantile(0.50)(query_duration_ms), 0) AS p50_ms, round(quantile(0.95)(query_duration_ms), 0) AS p95_ms, count() AS queries FROM system.query_log WHERE type = \u0027QueryFinish\u0027 AND event_time \u003e= now() - INTERVAL 1 HOUR AND length(tables) \u003e 0 GROUP BY table ORDER BY p95_ms DESC LIMIT 20"
+                                       }
+                                   ],
+                       "title":  "LatÃªncia de Queries (p50/p95) por Tabela",
+                       "type":  "table"
+                   }
+               ],
+    "refresh":  "30s",
+    "schemaVersion":  39,
+    "tags":  [
+                 "trio",
+                 "clickhouse"
+             ],
+    "time":  {
+                 "from":  "now-3y",
+                 "to":  "now"
+             },
+    "timezone":  "America/Sao_Paulo",
+    "title":  "ClickHouse â Performance e Storage",
+    "uid":  "trio-clickhouse",
+    "version":  4
 }
