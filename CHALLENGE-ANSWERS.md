@@ -35,8 +35,8 @@ O TimescaleDB não permite UPDATE direto em chunks comprimidos — precisa desco
 SELECT chunk_name, range_start, range_end
 FROM timescaledb_information.chunks
 WHERE hypertable_name = 'transactions'
-  AND range_start <= '2024-03-15'::timestamptz
-  AND range_end   >  '2024-03-15'::timestamptz;
+  AND range_start <= '2026-03-15'::timestamptz
+  AND range_end   >  '2026-03-15'::timestamptz;
 
 -- 2. Descomprimir o chunk específico (apenas esse chunk, sem afetar os outros)
 SELECT decompress_chunk('_timescaledb_internal._hyper_1_42_chunk');
@@ -45,7 +45,7 @@ SELECT decompress_chunk('_timescaledb_internal._hyper_1_42_chunk');
 UPDATE transactions
 SET metadata = jsonb_set(metadata, '{holder_name}', '"[REMOVIDO - LGPD]"')
 WHERE external_id = 'uuid-do-registro-solicitado'
-  AND created_at BETWEEN '2024-03-15' AND '2024-03-16';
+  AND created_at BETWEEN '2026-03-15' AND '2026-03-16';
 
 -- 4. Recomprimir o chunk
 SELECT compress_chunk('_timescaledb_internal._hyper_1_42_chunk');
@@ -170,15 +170,15 @@ Demonstra o ClickHouse como backend de aplicação — não apenas dashboards. A
 ```bash
 # 1. Contar registros ANTES
 docker exec trio-timescaledb psql -U trio -d trio_transactions \
-    -c "SELECT COUNT(*) AS antes FROM transactions WHERE created_at BETWEEN '2024-06-01' AND '2024-06-07'"
+    -c "SELECT COUNT(*) AS antes FROM transactions WHERE created_at BETWEEN '2026-06-01' AND '2026-06-07'"
 
 # 2. Simular perda (DELETE de uma semana)
 docker exec trio-timescaledb psql -U trio -d trio_transactions \
-    -c "DELETE FROM transactions WHERE created_at BETWEEN '2024-06-01' AND '2024-06-07'"
+    -c "DELETE FROM transactions WHERE created_at BETWEEN '2026-06-01' AND '2026-06-07'"
 
 # 3. Confirmar perda
 docker exec trio-timescaledb psql -U trio -d trio_transactions \
-    -c "SELECT COUNT(*) AS depois_delete FROM transactions WHERE created_at BETWEEN '2024-06-01' AND '2024-06-07'"
+    -c "SELECT COUNT(*) AS depois_delete FROM transactions WHERE created_at BETWEEN '2026-06-01' AND '2026-06-07'"
 # Esperado: 0
 
 # 4. Criar backup antes de restore (snapshot do estado atual)
@@ -190,7 +190,7 @@ bash desafio-3/backup/restore.sh timescaledb \
 
 # 6. Validar recovery
 docker exec trio-timescaledb psql -U trio -d trio_transactions \
-    -c "SELECT COUNT(*) AS apos_restore FROM transactions WHERE created_at BETWEEN '2024-06-01' AND '2024-06-07'"
+    -c "SELECT COUNT(*) AS apos_restore FROM transactions WHERE created_at BETWEEN '2026-06-01' AND '2026-06-07'"
 # Esperado: igual ao valor ANTES
 ```
 

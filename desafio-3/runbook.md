@@ -165,7 +165,7 @@ ORDER BY range_start ASC
 LIMIT 1;
 
 -- Drop do chunk piloto (substitua com o nome real):
--- SELECT drop_chunks('transactions', older_than => '2023-12-01'::timestamptz);
+-- SELECT drop_chunks('transactions', older_than => '2025-08-01'::timestamptz);
 ```
 
 ```sql
@@ -203,7 +203,7 @@ ANALYZE cagg_txn_daily_settlement_latency;
 ```sql
 -- Confirmar que os CAGGs continuam intactos
 SELECT COUNT(*) FROM cagg_txn_hourly_volume
-WHERE bucket >= '2024-01-01' AND bucket < NOW() - INTERVAL '6 months';
+WHERE bucket >= '2025-07-01' AND bucket < NOW() - INTERVAL '6 months';
 -- Deve retornar o mesmo valor do Passo 4 das validações iniciais
 
 -- Confirmar que queries analíticas ainda funcionam normalmente

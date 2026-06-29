@@ -11,7 +11,7 @@ Estrutura do evento Debezium (após ExtractNewRecordState):
   {
     "id": 123,
     "amount": "99.90",
-    "created_at": "2024-01-15T10:23:45.123456Z",
+    "created_at": "2025-07-15T10:23:45.123456Z",
     "metadata": "{\"channel\": \"mobile\"}",
     "__op": "c",       -- c=create, u=update, d=delete, r=read (snapshot)
     "__ts_ms": 1705316625000,
