@@ -123,6 +123,49 @@ def volume_realtime(
 
 
 # ---------------------------------------------------------------------------
+#  GET /volume/range
+#
+#  Volume em um intervalo explícito de datas — útil para testes com dados
+#  históricos e relatórios ad-hoc. Não depende de now().
+# ---------------------------------------------------------------------------
+@app.get("/volume/range")
+def volume_range(
+    start: date = Query(description="Data início (YYYY-MM-DD)"),
+    end: date = Query(description="Data fim (YYYY-MM-DD)"),
+):
+    if end < start:
+        raise HTTPException(status_code=400, detail="end deve ser >= start")
+
+    result = ch().query(
+        """
+        SELECT
+            type,
+            status,
+            count()                                          AS total_transactions,
+            round(sum(amount), 2)                            AS total_amount,
+            round(avg(amount), 2)                            AS avg_amount,
+            round(countIf(status = 'completed') * 100.0 / count(), 2) AS success_rate_pct
+        FROM transactions
+        FINAL
+        WHERE created_at >= {start:Date}
+          AND created_at <  {end:Date} + INTERVAL 1 DAY
+        GROUP BY type, status
+        ORDER BY total_transactions DESC
+        """,
+        parameters={"start": start, "end": end},
+    )
+
+    rows = [dict(zip(result.column_names, row)) for row in result.result_rows]
+    return {
+        "start": str(start),
+        "end": str(end),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "rows": len(rows),
+        "data": rows,
+    }
+
+
+# ---------------------------------------------------------------------------
 #  GET /volume/institution/{institution_code}
 #
 #  Volume de uma instituição específica nas últimas N horas.
@@ -182,31 +225,37 @@ def volume_por_instituicao(
 # ---------------------------------------------------------------------------
 @app.get("/volume/daily")
 def volume_diario(
-    dias: int = Query(default=7, ge=1, le=90, description="Últimos N dias"),
+    dias: int = Query(default=7, ge=1, le=90, description="Últimos N dias (relativo a hoje)"),
+    start: Optional[date] = Query(default=None, description="Data início explícita (substitui 'dias')"),
+    end: Optional[date] = Query(default=None, description="Data fim explícita (substitui 'dias')"),
     institution_code: Optional[str] = Query(default=None, description="Filtrar por instituição"),
 ):
-    institution_filter = (
-        "AND institution_code = {code:String}" if institution_code else ""
-    )
+    institution_filter = "AND institution = {code:String}" if institution_code else ""
 
-    params: dict = {"dias": dias}
+    if start and end:
+        date_filter = "date >= {start:Date} AND date <= {end:Date}"
+        params: dict = {"start": start, "end": end}
+    else:
+        date_filter = "date >= today() - INTERVAL {dias:UInt16} DAY"
+        params = {"dias": dias}
+
     if institution_code:
         params["code"] = institution_code.upper()
 
     result = ch().query(
         f"""
         SELECT
-            bucket_day,
-            institution_code,
+            date,
+            institution,
             type,
-            sumMerge(total_amount_state) AS total_amount,
-            countMerge(total_count_state) AS total_count,
-            avgMerge(avg_amount_state) AS avg_amount
+            sumMerge(total_amount)  AS total_amount,
+            countMerge(txn_count)   AS total_count,
+            avgMerge(avg_amount)    AS avg_amount
         FROM mv_daily_institution_summary
-        WHERE bucket_day >= today() - INTERVAL {{dias:UInt16}} DAY
+        WHERE {date_filter}
           {institution_filter}
-        GROUP BY bucket_day, institution_code, type
-        ORDER BY bucket_day DESC, total_count DESC
+        GROUP BY date, institution, type
+        ORDER BY date DESC, total_count DESC
         """,
         parameters=params,
     )
@@ -214,6 +263,8 @@ def volume_diario(
     rows = [dict(zip(result.column_names, row)) for row in result.result_rows]
     return {
         "days": dias,
+        "start": str(start) if start else None,
+        "end": str(end) if end else None,
         "institution_filter": institution_code,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "rows": len(rows),

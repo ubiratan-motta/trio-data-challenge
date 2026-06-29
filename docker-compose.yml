@@ -22,8 +22,6 @@
 #    Zookeeper 256M  | Kafka 512M | Kafka Connect 512M | Grafana 256M
 ###############################################################################
 
-version: "3.9"
-
 x-pg-common: &pg-common
   POSTGRES_USER: ${POSTGRES_USER:-trio}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trio2024}
@@ -343,7 +341,7 @@ services:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-trio2024}
       CLICKHOUSE_DATABASE: trio_analytics
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
       interval: 15s
       timeout: 5s
       retries: 5
