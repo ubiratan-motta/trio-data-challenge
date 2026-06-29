@@ -1,0 +1,421 @@
+###############################################################################
+#  Trio Grupo Financeiro — Desafio Técnico: Engenheiro de Dados Sênior
+#  docker-compose.yml
+#
+#  Uso:
+#    cp .env.example .env
+#    docker-compose up -d
+#
+#  Serviços:
+#    - TimescaleDB (timescale/timescaledb:latest-pg16) porta 5432 — transacional principal
+#    - PostgreSQL 16     (porta 5433) — legado transacional
+#    - ClickHouse        (porta 8123 HTTP / 9000 native) — motor analítico
+#    - Zookeeper         (porta 2181) — coordenação Kafka
+#    - Kafka             (porta 9092) — broker de eventos
+#    - Kafka Connect     (porta 8083) — Debezium CDC
+#    - Pipeline Consumer (interno) — Kafka → ClickHouse
+#    - Transactions API  (porta 8080) — FastAPI direto no ClickHouse
+#    - Grafana           (porta 3000) — dashboards
+#
+#  Notas de memória (otimizado para 8 GB RAM):
+#    TimescaleDB 1.5G | PostgreSQL 512M | ClickHouse 1.5G
+#    Zookeeper 256M  | Kafka 512M | Kafka Connect 512M | Grafana 256M
+###############################################################################
+
+version: "3.9"
+
+x-pg-common: &pg-common
+  POSTGRES_USER: ${POSTGRES_USER:-trio}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trio2024}
+
+x-kafka-jvm: &kafka-jvm-small
+  KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
+
+services:
+  # ===========================================================================
+  #  TimescaleDB (HA image) — Banco transacional principal
+  #  Usa timescale/timescaledb:latest-pg16 (Community) com suporte a CAGGs, compressão
+  #  time_bucket_gapfill etc.) necessário para continuous aggregates avançados.
+  # ===========================================================================
+  timescaledb:
+    # timescale/timescaledb:latest-pg16 inclui hypertables + continuous aggregates
+    # (features Community, free). A imagem -ha:pg16-all-oss é apenas Apache/OSS
+    # e não suporta CAGGs nem compression/retention policies.
+    image: timescale/timescaledb:latest-pg16
+    container_name: trio-timescaledb
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      <<: *pg-common
+      POSTGRES_DB: trio_transactions
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+      - ./init/timescaledb:/docker-entrypoint-initdb.d:ro
+      - timescaledb_backups:/backups
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=timescaledb,pg_stat_statements"
+      - "-c"
+      - "timescaledb.telemetry_level=off"
+      - "-c"
+      - "max_connections=200"
+      - "-c"
+      - "shared_buffers=384MB"
+      - "-c"
+      - "effective_cache_size=1GB"
+      - "-c"
+      - "work_mem=8MB"
+      - "-c"
+      - "maintenance_work_mem=128MB"
+      - "-c"
+      - "random_page_cost=1.1"
+      - "-c"
+      - "effective_io_concurrency=200"
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "max_wal_senders=5"
+      - "-c"
+      - "max_replication_slots=5"
+      - "-c"
+      - "log_min_duration_statement=500"
+      - "-c"
+      - "pg_stat_statements.track=all"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-trio} -d trio_transactions"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  # ===========================================================================
+  #  PostgreSQL 16 — Legado transacional
+  #  Simula o banco legado candidato a migração para Aurora/RDS
+  # ===========================================================================
+  postgres-legado:
+    image: postgres:16-bookworm
+    container_name: trio-postgres-legado
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      <<: *pg-common
+      POSTGRES_DB: trio_legado
+    volumes:
+      - postgres_legado_data:/var/lib/postgresql/data
+      - ./init/postgres-legado:/docker-entrypoint-initdb.d:ro
+      - postgres_legado_backups:/backups
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=pg_stat_statements"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "shared_buffers=128MB"
+      - "-c"
+      - "effective_cache_size=384MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "max_wal_senders=3"
+      - "-c"
+      - "max_replication_slots=3"
+      - "-c"
+      - "log_min_duration_statement=500"
+      - "-c"
+      - "pg_stat_statements.track=all"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-trio} -d trio_legado"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # ===========================================================================
+  #  ClickHouse — Motor analítico para aplicações e consultas
+  #  HTTP API na 8123, Native protocol na 9000
+  # ===========================================================================
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3-alpine
+    container_name: trio-clickhouse
+    restart: unless-stopped
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-trio}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-trio2024}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      CLICKHOUSE_DB: trio_analytics
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - clickhouse_logs:/var/log/clickhouse-server
+      - ./init/clickhouse:/docker-entrypoint-initdb.d:ro
+      - clickhouse_backups:/backups
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user ${CLICKHOUSE_USER:-trio} --password ${CLICKHOUSE_PASSWORD:-trio2024} --query 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  # ===========================================================================
+  #  Zookeeper — Coordenação do Kafka
+  # ===========================================================================
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: trio-zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_4LW_COMMANDS_WHITELIST: "ruok,srvr,stat"
+      <<: *kafka-jvm-small
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_logs:/var/lib/zookeeper/log
+    healthcheck:
+      test: ["CMD-SHELL", "echo srvr | nc localhost 2181 | grep -q 'Zookeeper version'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+
+  # ===========================================================================
+  #  Kafka — Broker de eventos para CDC
+  # ===========================================================================
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: trio-kafka
+    restart: unless-stopped
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+
+  # ===========================================================================
+  #  Kafka Connect (Debezium) — CDC para TimescaleDB e PostgreSQL legado
+  # ===========================================================================
+  kafka-connect:
+    image: debezium/connect:2.6
+    container_name: trio-kafka-connect
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+      postgres-legado:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: kafka:29092
+      GROUP_ID: trio-connect-group
+      CONFIG_STORAGE_TOPIC: trio_connect_configs
+      OFFSET_STORAGE_TOPIC: trio_connect_offsets
+      STATUS_STORAGE_TOPIC: trio_connect_status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+
+  # ===========================================================================
+  #  Pipeline Consumer — Lê eventos Kafka e escreve no ClickHouse
+  # ===========================================================================
+  pipeline-consumer:
+    build:
+      context: ./desafio-2/pipeline/consumer
+      dockerfile: Dockerfile
+    container_name: trio-pipeline-consumer
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+      kafka-connect:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-trio-clickhouse-consumer}
+      KAFKA_TOPICS: ${KAFKA_TOPICS:-trio.timescaledb.public.transactions,trio.timescaledb.public.accounts,trio.timescaledb.public.reconciliation_events,trio.legado.public.institutions,trio.legado.public.users,trio.legado.public.accounts}
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: 8123
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-trio}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-trio2024}
+      CLICKHOUSE_DATABASE: trio_analytics
+      BATCH_SIZE: ${PIPELINE_BATCH_SIZE:-500}
+      BATCH_TIMEOUT_SECONDS: ${PIPELINE_BATCH_TIMEOUT:-5}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - pipeline_state:/app/state
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # ===========================================================================
+  #  Transactions API — ClickHouse servindo aplicação diretamente
+  #  Demonstra ClickHouse como backend de API (não apenas dashboards).
+  #  Acesso: http://localhost:8080/docs (Swagger UI)
+  #  Endpoints: /volume/realtime, /volume/institution/{code}, /volume/daily, /anomalies/spike
+  # ===========================================================================
+  transactions-api:
+    build:
+      context: ./desafio-1/api
+      dockerfile: Dockerfile
+    container_name: trio-transactions-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_HTTP_PORT: 8123
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-trio}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-trio2024}
+      CLICKHOUSE_DATABASE: trio_analytics
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # ===========================================================================
+  #  Grafana — Dashboards e observabilidade
+  #  Acesso: http://localhost:3000 (admin / admin)
+  # ===========================================================================
+  grafana:
+    image: grafana/grafana:10.4.3
+    container_name: trio-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_ADMIN_PASSWORD:-admin}
+      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
+      GF_FEATURE_TOGGLES_ENABLE: publicDashboards
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/pipeline.json
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./init/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./desafio-3/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+      postgres-legado:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  timescaledb_data:
+    driver: local
+  timescaledb_backups:
+    driver: local
+  postgres_legado_data:
+    driver: local
+  postgres_legado_backups:
+    driver: local
+  clickhouse_data:
+    driver: local
+  clickhouse_logs:
+    driver: local
+  clickhouse_backups:
+    driver: local
+  zookeeper_data:
+    driver: local
+  zookeeper_logs:
+    driver: local
+  kafka_data:
+    driver: local
+  grafana_data:
+    driver: local
+  pipeline_state:
+    driver: local
+
+networks:
+  default:
+    name: trio-data-network
+    driver: bridge

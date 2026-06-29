@@ -1,0 +1,51 @@
+{
+  "name": "trio-timescaledb-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+
+    "database.hostname": "timescaledb",
+    "database.port": "5432",
+    "database.user": "trio",
+    "database.password": "trio2024",
+    "database.dbname": "trio_transactions",
+    "database.server.name": "timescaledb",
+    "topic.prefix": "trio.timescaledb",
+
+    "table.include.list": "public.transactions,public.accounts,public.reconciliation_events",
+
+    "plugin.name": "pgoutput",
+    "publication.name": "debezium_pub",
+    "slot.name": "debezium_timescaledb_slot",
+    "slot.drop.on.stop": "false",
+
+    "transforms": "unwrap",
+    "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
+    "transforms.unwrap.add.fields": "op,ts_ms,db,table",
+    "transforms.unwrap.add.headers": "db,table",
+    "transforms.unwrap.delete.handling.mode": "rewrite",
+    "transforms.unwrap.drop.tombstones": "false",
+
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter.schemas.enable": "false",
+
+    "heartbeat.interval.ms": "10000",
+    "heartbeat.action.query": "UPDATE public._debezium_heartbeat SET ts = NOW() WHERE id = 1",
+
+    "decimal.handling.mode": "string",
+
+    "snapshot.mode": "initial",
+    "snapshot.locking.mode": "none",
+
+    "max.batch.size": "4096",
+    "max.queue.size": "16384",
+    "poll.interval.ms": "500",
+
+    "errors.tolerance": "all",
+    "errors.log.enable": "true",
+    "errors.log.include.messages": "true",
+    "errors.deadletterqueue.topic.name": "trio.dlq.timescaledb",
+    "errors.deadletterqueue.context.headers.enable": "true"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "__inputs": [{ "name": "DS_POSTGRES_LEGADO", "label": "PostgreSQL Legado", "type": "datasource", "pluginId": "postgres" }],
+  "title": "PostgreSQL Legado — Monitoramento e Migração",
+  "uid": "trio-postgres-legado",
+  "description": "Conexões, queries lentas, bloat estimado e métricas que justificam migração para Aurora",
+  "tags": ["trio", "postgres", "legado"],
+  "editable": true,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "America/Sao_Paulo",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Conexões Ativas",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "postgres", "uid": "${DS_POSTGRES_LEGADO}" },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background" },
+      "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 80 }, { "color": "red", "value": 95 }] } } },
+      "targets": [{
+        "rawSql": "SELECT COUNT(*) AS value FROM pg_stat_activity WHERE state = 'active'",
+        "format": "table"
+      }]
+    },
+    {
+      "id": 2,
+      "title": "Top 10 Queries Mais Lentas (pg_stat_statements)",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 4, "w": 24, "h": 10 },
+      "datasource": { "type": "postgres", "uid": "${DS_POSTGRES_LEGADO}" },
+      "fieldConfig": { "defaults": { "custom": { "width": 200 } } },
+      "targets": [{
+        "rawSql": "SELECT LEFT(query, 100) AS query, calls, ROUND(mean_exec_time::numeric, 2) AS avg_ms, ROUND(total_exec_time::numeric / 1000, 2) AS total_s, ROUND((total_exec_time / nullif(sum(total_exec_time) OVER (), 0) * 100)::numeric, 1) AS pct_total FROM pg_stat_statements WHERE query NOT LIKE '%pg_stat%' ORDER BY mean_exec_time DESC LIMIT 10",
+        "format": "table"
+      }]
+    },
+    {
+      "id": 3,
+      "title": "Bloat Estimado por Tabela",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "${DS_POSTGRES_LEGADO}" },
+      "targets": [{
+        "rawSql": "SELECT schemaname, tablename, pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) AS total_size, pg_size_pretty(pg_relation_size(schemaname||'.'||tablename)) AS table_size, pg_size_pretty(pg_indexes_size(schemaname||'.'||tablename)) AS index_size FROM pg_tables WHERE schemaname = 'public' ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC LIMIT 15",
+        "format": "table"
+      }]
+    },
+    {
+      "id": 4,
+      "title": "Contas Ativas por Instituição (argumento para Aurora)",
+      "type": "bargauge",
+      "gridPos": { "x": 12, "y": 14, "w": 12, "h": 8 },
+      "datasource": { "type": "postgres", "uid": "${DS_POSTGRES_LEGADO}" },
+      "options": { "orientation": "horizontal" },
+      "targets": [{
+        "rawSql": "SELECT i.short_name AS metric, COUNT(a.id) AS value FROM institutions i LEFT JOIN accounts a ON a.institution_id = i.id AND a.status = 'active' WHERE i.status = 'active' GROUP BY i.short_name ORDER BY value DESC LIMIT 10",
+        "format": "table"
+      }]
+    }
+  ]
+}

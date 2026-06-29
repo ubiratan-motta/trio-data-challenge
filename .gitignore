@@ -1,0 +1,120 @@
+# =============================================================================
+#  .gitignore — Trio Data Challenge
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+#  Credenciais e variáveis de ambiente
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+*.crt
+
+# ---------------------------------------------------------------------------
+#  Python
+# ---------------------------------------------------------------------------
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+ENV/
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+*.log
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ---------------------------------------------------------------------------
+#  Docker / dados gerados em tempo de execução
+# ---------------------------------------------------------------------------
+# Volumes Docker ficam em /var/lib/docker — não são arquivos no projeto
+# Mas se alguém exportar:
+*.dump
+*.sql.gz
+*.tar.gz
+*.tar.bz2
+backup_*/
+restore_tmp/
+data/
+volumes/
+
+# ---------------------------------------------------------------------------
+#  Kafka / Debezium (offsets e estado local se exportados)
+# ---------------------------------------------------------------------------
+kafka-data/
+connect-offsets/
+connect-configs/
+connect-status/
+
+# ---------------------------------------------------------------------------
+#  Estado do pipeline consumer (gerado em execução)
+# ---------------------------------------------------------------------------
+desafio-2/pipeline/consumer/state/
+pipeline_state/
+
+# ---------------------------------------------------------------------------
+#  IDEs e editores
+# ---------------------------------------------------------------------------
+.vscode/settings.json
+.vscode/*.code-workspace
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ---------------------------------------------------------------------------
+#  Arquivos temporários e de sistema
+# ---------------------------------------------------------------------------
+*.tmp
+*.bak
+*.orig
+tmp/
+temp/
+
+# ---------------------------------------------------------------------------
+#  Outputs de análise (gerados sob demanda, não versionados)
+# ---------------------------------------------------------------------------
+explain_output/
+query_results/
+
+# ---------------------------------------------------------------------------
+#  Jupyter (se alguém usar para exploração local)
+# ---------------------------------------------------------------------------
+.ipynb_checkpoints/
+*.ipynb
+
+# ---------------------------------------------------------------------------
+#  Grafana (estado local gerado em runtime)
+# ---------------------------------------------------------------------------
+grafana-data/
+grafana-plugins/
+
+# ---------------------------------------------------------------------------
+#  Guia de apresentação para auxiliar na apresentação do desafio 
+# (não é parte do projeto)
+# ---------------------------------------------------------------------------
+PRESENTATION-GUIDE.md

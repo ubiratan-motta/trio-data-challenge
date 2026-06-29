@@ -1,0 +1,46 @@
+{
+  "name": "trio-postgres-legado-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+
+    "database.hostname": "postgres-legado",
+    "database.port": "5432",
+    "database.user": "trio",
+    "database.password": "trio2024",
+    "database.dbname": "trio_legado",
+    "database.server.name": "legado",
+    "topic.prefix": "trio.legado",
+
+    "table.include.list": "public.institutions,public.users,public.accounts",
+
+    "plugin.name": "pgoutput",
+    "publication.name": "debezium_legado_pub",
+    "slot.name": "debezium_legado_slot",
+    "slot.drop.on.stop": "false",
+
+    "transforms": "unwrap",
+    "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
+    "transforms.unwrap.add.fields": "op,ts_ms,db,table",
+    "transforms.unwrap.delete.handling.mode": "rewrite",
+    "transforms.unwrap.drop.tombstones": "false",
+
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter.schemas.enable": "false",
+
+    "decimal.handling.mode": "string",
+
+    "snapshot.mode": "initial",
+    "snapshot.locking.mode": "none",
+
+    "max.batch.size": "1024",
+    "max.queue.size": "4096",
+    "poll.interval.ms": "2000",
+
+    "errors.tolerance": "all",
+    "errors.log.enable": "true",
+    "errors.log.include.messages": "true",
+    "errors.deadletterqueue.topic.name": "trio.dlq.legado"
+  }
+}
